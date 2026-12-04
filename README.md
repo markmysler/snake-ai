@@ -82,6 +82,8 @@ For the AI analysis, copy `.env.example` to `.env` in this folder and add an API
 (`TOKENROUTER_API_KEY`) or **OpenRouter** (`OPENROUTER_API_KEY`). With both, TokenRouter is used unless
 `SNAKE_AI_LLM_PROVIDER=openrouter`. The default model is `anthropic/claude-haiku-5.5` on either (set `SNAKE_AI_LLM_MODEL`
 for another). Any other OpenAI-compatible API works too: set `TOKENROUTER_BASE_URL` and `TOKENROUTER_API_KEY` to it.
+To use Anthropic directly, set `TOKENROUTER_BASE_URL=https://api.anthropic.com/v1`, your Anthropic key in
+`TOKENROUTER_API_KEY` and `SNAKE_AI_LLM_MODEL=claude-haiku-5-5`.
 `python llm.py` checks the setup with a tiny request. `.env` is git-ignored. Everything else works without it.
 
 ## Quick start
