@@ -9,7 +9,10 @@ either provider (or both):
     SNAKE_AI_LLM_MODEL=anthropic/claude-haiku-5.5    # optional; both providers use this model id
     TOKENROUTER_BASE_URL / OPENROUTER_BASE_URL       # optional: another endpoint of that provider
 
-Any other OpenAI-compatible API works as the "tokenrouter" provider with its base URL and key.
+Any other OpenAI-compatible API works as the "tokenrouter" provider with its base URL and key. That includes
+Anthropic itself: TOKENROUTER_BASE_URL=https://api.anthropic.com/v1 with an Anthropic key and
+SNAKE_AI_LLM_MODEL=claude-haiku-5-5 (Anthropic's own model ids). Anthropic rejects
+response_format {"type": "json_object"}, so it is not sent there; chat_json still parses the answer.
 `.env` is git-ignored: keys never end up in the repository.
 """
 import json
@@ -80,6 +83,11 @@ def status():
             "hint": SETUP_HINT}
 
 
+def accepts_json_object(base_url):
+    """False for endpoints that reject response_format {"type": "json_object"} (Anthropic's OpenAI-compatible API)."""
+    return "api.anthropic.com" not in base_url
+
+
 def chat(messages, max_tokens=4000, temperature=None, json_mode=True, timeout=180, retries=2):
     """Send a chat; returns (text, usage). Raises LLMError with a readable message."""
     s = settings()
@@ -88,7 +96,7 @@ def chat(messages, max_tokens=4000, temperature=None, json_mode=True, timeout=18
     body = {"model": s["model"], "messages": messages, "max_tokens": max_tokens}
     if temperature is not None:  # some models (e.g. Claude Opus 5.5) refuse it
         body["temperature"] = temperature
-    if json_mode:
+    if json_mode and accepts_json_object(s["base_url"]):
         body["response_format"] = {"type": "json_object"}
     req = urllib.request.Request(s["base_url"] + "/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {s['api_key']}",

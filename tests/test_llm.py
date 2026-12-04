@@ -67,3 +67,32 @@ def test_request_goes_to_the_chosen_provider(env):
     assert sent["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert sent["headers"]["Authorization"] == "Bearer sk-or-secret" and sent["headers"]["X-title"] == "Snake AI lab"
     assert sent["body"]["model"] == "anthropic/claude-sonnet-5.5"
+
+
+def test_anthropic_endpoint_gets_no_json_object(env):
+    env.setenv("TOKENROUTER_API_KEY", "sk-ant-secret")
+    env.setenv("TOKENROUTER_BASE_URL", "https://api.anthropic.com/v1/")
+    env.setenv("SNAKE_AI_LLM_MODEL", "claude-haiku-5-5")
+    sent = {}
+
+    class Res:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            text = '```json\n{"ok": true}\n```'  # Claude may fence the JSON without json_object mode
+            return json.dumps({"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}).encode()
+
+    def fake_urlopen(req, timeout):
+        sent.update(url=req.full_url, body=json.loads(req.data))
+        return Res()
+
+    env.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    obj, _ = llm.chat_json([{"role": "user", "content": "hi"}])
+    assert obj == {"ok": True}
+    assert sent["url"] == "https://api.anthropic.com/v1/chat/completions"
+    assert "response_format" not in sent["body"] and sent["body"]["model"] == "claude-haiku-5-5"
+    assert llm.accepts_json_object("https://openrouter.ai/api/v1")
